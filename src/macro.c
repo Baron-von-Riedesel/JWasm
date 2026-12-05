@@ -133,7 +133,7 @@ static char * replace_parm( const char *line, char *start, int len, struct mname
     char       *rest;
     unsigned   count;
 
-//  DebugMsg(("replace_parm(%s) enter, len=%u\n", start, len ));
+    //DebugMsg1(("replace_parm('%s', len=%u) enter\n", start, len ));
 
     for( count = 1; mnames->label; count++, mnames++ ) {
         if( mnames->len == len && SymCmpFunc( start, mnames->label, len ) == 0 ) {
@@ -151,7 +151,14 @@ static char * replace_parm( const char *line, char *start, int len, struct mname
                 start--;
             if (*rest == '&')
                 rest++;
-
+#if 1 /* v2.22: handle '&' if OPTION OLDMACROS is set */
+            if ( ModuleInfo.oldmacros ) {
+                if ( start != line && *(start-1) == '&' )
+                    start--;
+                if ( *rest == '&' )
+                    rest++;
+    }
+#endif
             *start++ = PLACEHOLDER_CHAR;
 
             /* additional space needed for the placeholder? */
@@ -167,6 +174,7 @@ static char * replace_parm( const char *line, char *start, int len, struct mname
                 //strcpy( start, rest );
                 memmove( start, rest, strlen( rest) + 1 );
             }
+            DebugMsg1(("replace_parm(): replaced, new='%s'\n", start ));
             return( start ); /* word has been replaced */
         }
     }
@@ -208,11 +216,21 @@ static int store_placeholders( char *line, struct mname_list *mnames )
             /* v2.08: both a '&' before AND after the name trigger substitution (and disappear) */
             substprf = ( ( start > line && *(start-1) == '&') || *p == '&' );
             if ( quote == NULLC || substprf ) {
+                char *tmp;
                 /* look for this word in the macro parms, and replace it if it is */
-                if ( start = replace_parm( line, start, p - start, mnames ) ) {
+                if ( tmp = replace_parm( line, start, p - start, mnames ) ) {
                     params++;
-                    p = start;
+                    p = tmp;
                 }
+#if 1 /* v2.22: handle '&' if OPTION OLDMACROS is set */
+                else if ( ModuleInfo.oldmacros ) {
+                    if ( start != line && *(start-1) == '&' ) {
+                        strcpy( start-1, start );
+                        while ( is_valid_id_char( *p )) p++;
+                        //DebugMsg1(("store_placeholders: removed & before ID: %s\n", start-1));
+                    }
+                }
+#endif
             }
         } else {
             switch (*p) {

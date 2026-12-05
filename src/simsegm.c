@@ -257,30 +257,35 @@ ret_code SimplifiedSegDir( int i, struct asm_tok tokenarray[] )
     switch( type ) {
     case SIM_CODE: /* .code */
         SetSimSeg( SIM_CODE, name );
-
-        if( ModuleInfo.model == MODEL_TINY ) {
-            /* v2.05: add the named code segment to DGROUP */
+        switch ( ModuleInfo.model ) {
+        case MODEL_TINY:
             if ( name ) {
-             /* v2.17: don't add to DGROUP if code segment's wordsize isn't the default wordsize;
-              *        todo: check why this "auto adding" has been implemented.
-              */
-                if ( ( sym = SymSearch( name ) ) && ( sym->state == SYM_SEG ) &&
-                    ( ( (struct dsym *)sym)->e.seginfo->Ofssize == ModuleInfo.defOfssize ) ) {
+                /* v2.05: add the named code segment to DGROUP;
+                 * v2.17: don't add to DGROUP if code segment's wordsize isn't the default wordsize;
+                 *        fixme: AddToDgroup is somewhat useful since an "ASSUME CS:DGROUP" line will
+                 *        be added in OMF ( see AllLineQueueX() below ). However, it behaves
+                 *        inconsistently: the segment is added only if it's already defined.
+                 * v2.22: RunLineQueue() added, so a new segment should be defined now and
+                 *        behavior is consistent.
+                 */
+                RunLineQueue();
+                if ((sym = SymSearch( name ) ) && ( sym->state == SYM_SEG ) &&
+                ( ( (struct dsym *)sym)->e.seginfo->Ofssize == ModuleInfo.defOfssize ) )
                     AddToDgroup( SIM_CODE, name );
-                    name = GetCodeGroupName( name );
-                }
-            } else {
-                /* v2.18: don't set "assume CS:DGROUP" if model is flat or format is coff/elf; */
-                name = GetCodeGroupName( name );
             }
-        } else if( ModuleInfo.model == MODEL_FLAT ) {
+            /* v2.18: don't set "assume CS:DGROUP" if model is flat or format is coff/elf; */
+            name = GetCodeGroupName( name );
+            break;
+        case MODEL_FLAT:
             name = "FLAT";
-        } else {
+            break;
+        default:
             if( name == NULL )
                 name = SegmNames[SIM_CODE];
             /* v2.13: added */
             if ( ( sym = SymSearch( name ) ) && sym->state == SYM_SEG && ((struct dsym *)sym)->e.seginfo->group )
                 name = ((struct dsym *)sym)->e.seginfo->group->name;
+            break;
         }
         AddLineQueueX( "%r %r:%s", T_ASSUME, T_CS, name );
         break;
@@ -320,7 +325,7 @@ ret_code SimplifiedSegDir( int i, struct asm_tok tokenarray[] )
     RunLineQueue();
 
     /* v2.19 */
-	if ( (!ModuleInfo.list_generated_code) && ( type != SIM_STACK )) LstWrite( LSTTYPE_LABEL, 0, NULL );
+    if ( (!ModuleInfo.list_generated_code) && ( type != SIM_STACK )) LstWrite( LSTTYPE_LABEL, 0, NULL );
 
     DebugMsg1(("SimplifiedSegDir exit\n"));
     return( NOT_ERROR );

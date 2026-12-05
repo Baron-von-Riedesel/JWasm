@@ -27,11 +27,11 @@
 
 #if COFF_SUPPORT
 
-#define DBGSECSIZE 0 /* set to 1 to print out section data sizes */
-#if DBGSECSIZE
-#define printfss(x) printf x
+//#define DBGSECSIZE /* activate to print out section data sizes */
+#ifdef DBGSECSIZE
+#define DebugMsg2(x) printf x
 #else
-#define printfss(x)
+#define DebugMsg2(x) DebugMsg(x)
 #endif
 
 
@@ -86,7 +86,7 @@ struct coffmod {
         struct stringitem *tail;
         uint_32 size;
     } LongNames;
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
     uint_32     start_symtab;   /* calculated start of symbol table when section table is written */
 #endif
 };
@@ -157,7 +157,7 @@ static ret_code coff_write_section_table( struct module_info *modinfo, struct co
     struct dsym  *curr;
     struct fixup *fix;
     uint_32      fileoffset; /* calculated file offset for section data, relocs and linenumber info */
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
     uint_32      oldofs;
 #endif
     unsigned     len;
@@ -250,8 +250,7 @@ static ret_code coff_write_section_table( struct module_info *modinfo, struct co
         }
 
         if ( ish.PointerToRawData ) {
-            printfss(("coff_write_section_table(%s): ofs=%X, size=%X\n", curr->sym.name, fileoffset, ish.SizeOfRawData));
-            DebugMsg(("coff_write_section_table(%s): ofs=%X, size=%X\n", curr->sym.name, fileoffset, ish.SizeOfRawData));
+            DebugMsg2(("coff_write_section_table(%s): ofs=%X, size=%X\n", curr->sym.name, fileoffset, ish.SizeOfRawData));
             fileoffset += ish.SizeOfRawData;
         }
         /* set fields PointerToRelocations/NumberOfRelocations; update 'fileoffset'.
@@ -281,7 +280,7 @@ static ret_code coff_write_section_table( struct module_info *modinfo, struct co
                 curr->e.seginfo->num_relocs++;
             }
             fileoffset = (fileoffset + 1) & ~1;
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
             oldofs = fileoffset;
 #endif
             ish.PointerToRelocations = fileoffset;
@@ -296,8 +295,7 @@ static ret_code coff_write_section_table( struct module_info *modinfo, struct co
                 /* add 1 relocation - the true number of relocations is stored in the first relocation item */
                 fileoffset += sizeof( IMAGE_RELOCATION );
             }
-            printfss(("coff_write_section_table(%s): fixups at ofs=%X, size=%X\n", curr->sym.name, oldofs, fileoffset - oldofs));
-            DebugMsg(("coff_write_section_table(%s): fixups at ofs=%X, size=%X\n", curr->sym.name, oldofs, fileoffset - oldofs));
+            DebugMsg2(("coff_write_section_table(%s): fixups at ofs=%X, size=%X\n", curr->sym.name, oldofs, fileoffset - oldofs));
             //printf( "segment %s has %u relocs\n", curr->sym.name, curr->e.seginfo->num_relocs );
         }
 
@@ -309,7 +307,7 @@ static ret_code coff_write_section_table( struct module_info *modinfo, struct co
         if ( curr->e.seginfo->LinnumQueue ) {
             uint_32 line_numbers;
             ish.PointerToLinenumbers = fileoffset;
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
             oldofs = fileoffset;
 #endif
             /* v2.22: avoid truncation of line numbers; emit warning */
@@ -317,8 +315,7 @@ static ret_code coff_write_section_table( struct module_info *modinfo, struct co
             ish.NumberOfLinenumbers = line_numbers;
             //fileoffset += ish.NumberOfLinenumbers * sizeof( IMAGE_LINENUMBER );
             fileoffset += line_numbers * sizeof( IMAGE_LINENUMBER );
-            printfss(("coff_write_section_table(%s): %u line numbers at ofs=%X, size=%X\n", curr->sym.name, line_numbers, oldofs, fileoffset - oldofs));
-            DebugMsg(("coff_write_section_table(%s): %u line numbers at ofs=%X, size=%X\n", curr->sym.name, line_numbers, oldofs, fileoffset - oldofs));
+            DebugMsg2(("coff_write_section_table(%s): %u line numbers at ofs=%X, size=%X\n", curr->sym.name, line_numbers, oldofs, fileoffset - oldofs));
             if ( line_numbers > 0xffff )
                 EmitWarn(2, CV4_LINENUMBER_LIMIT_EXCEEDED, curr->sym.name );
         }
@@ -327,7 +324,7 @@ static ret_code coff_write_section_table( struct module_info *modinfo, struct co
         if ( fwrite( &ish, 1, sizeof( ish ), CurrFile[OBJ] ) != sizeof( ish ) )
             WriteError();
     } /* end for(curr) */
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
     cm->start_symtab = fileoffset;
 #endif
     DebugMsg(("coff_write_section_table: exit\n"));
@@ -963,23 +960,23 @@ static void coff_write_fixups( struct dsym *section, uint_32 *poffset, uint_32 *
             case FIX_OFF32: /* 32bit offset */
                 ir.Type = IMAGE_REL_AMD64_ADDR32;
                 break;
-#if IMAGERELSUPP
+# if IMAGERELSUPP
             case FIX_OFF32_IMGREL:
                 ir.Type = IMAGE_REL_AMD64_ADDR32NB;
                 break;
-#endif
-#if SECTIONRELSUPP
+# endif
+# if SECTIONRELSUPP
             case FIX_OFF32_SECREL:
                 ir.Type = IMAGE_REL_AMD64_SECREL;
                 break;
-#endif
+# endif
             case FIX_OFF64: /* 64bit offset */
                 ir.Type = IMAGE_REL_AMD64_ADDR64;
                 break;
             case FIX_SEG: /* segment fixup */
                 ir.Type = IMAGE_REL_AMD64_SECTION; /* ??? */
                 break;
-#if 0 /* not supported by COFF64! shouldn't reach this point */
+# if 0 /* not supported by COFF64! shouldn't reach this point */
             case FIX_RELOFF8:
             case FIX_RELOFF16:
             case FIX_OFF8:
@@ -987,7 +984,7 @@ static void coff_write_fixups( struct dsym *section, uint_32 *poffset, uint_32 *
             case FIX_HIBYTE:
             case FIX_PTR16: /* 16bit far pointer */
             case FIX_PTR32: /* 32bit far pointer */
-#endif
+# endif
             default:
                 DebugMsg(("coff_write_fixups(%s, %Xh): reloc loc=%X type=%u idx=%u sym=%s\n",
                           section->sym.name, offset, fix->locofs, fix->type, fix->sym->ext_idx, fix->sym->name));
@@ -1135,7 +1132,7 @@ static ret_code coff_write_data( struct module_info *modinfo, struct coffmod *cm
 
     for( section = SymTables[TAB_SEG].head; section ; section = section->next ) {
         uint_32 size;
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
         uint_32 oldofs = offset;
 #endif
         size = section->sym.max_offset;
@@ -1155,7 +1152,7 @@ static ret_code coff_write_data( struct module_info *modinfo, struct coffmod *cm
             continue;
 
         if ( size ) {
-            printfss(("coff_write_data(%s): offset=%X, size=%X\n", section->sym.name, offset, size ));
+            DebugMsg2(("coff_write_data(%s): offset=%X, size=%X\n", section->sym.name, offset, size ));
             offset += size;
             if ((offset & 1) && section->e.seginfo->FixupList.head ) {
                 offset++;
@@ -1183,11 +1180,13 @@ static ret_code coff_write_data( struct module_info *modinfo, struct coffmod *cm
                 if ( fwrite( section->e.seginfo->CodeBuffer, 1, size, CurrFile[OBJ] ) != size )
                     WriteError();
             }
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
+            oldofs = offset;
+#endif
             coff_write_fixups( section, &offset, &index );
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
             if ( offset != oldofs ) {
-                printfss(("coff_write_data(%s): fixups added at ofs=%X, size=%X\n", section->sym.name, oldofs, offset - oldofs));
-                DebugMsg(("coff_write_data(%s): fixups added at ofs=%X, size=%X\n", section->sym.name, oldofs, offset - oldofs));
+                DebugMsg2(("coff_write_data(%s): fixups added at ofs=%X, size=%X\n", section->sym.name, oldofs, offset - oldofs));
             }
 #endif
         } /* end if (size) */
@@ -1212,6 +1211,9 @@ static ret_code coff_write_data( struct module_info *modinfo, struct coffmod *cm
             uint_32 line_numbers = 0;
             last = NULL;
             lni = (struct line_num_info *)((struct qdesc *)section->e.seginfo->LinnumQueue)->head;
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
+            oldofs = offset;
+#endif
             DebugMsg(("coff_write_data(%s): writing linnum data\n", section->sym.name ));
             for( ; lni; lni = lni->next ) {
                 DebugMsg(("coff_write_data(%s, %Xh): linnum, #=%u, %s=%X, sym=%s\n",
@@ -1259,14 +1261,12 @@ static ret_code coff_write_data( struct module_info *modinfo, struct coffmod *cm
                 line_numbers++;
             } /* end for */
             section->e.seginfo->num_linnums = line_numbers;
-            printfss(("coff_write_data(%s): %u line numbers added at ofs=%X, size=%X\n", section->sym.name, line_numbers, oldofs, offset - oldofs ));
-            DebugMsg(("coff_write_data(%s): %u line numbers added at ofs=%X, size=%X\n", section->sym.name, line_numbers, oldofs, offset - oldofs ));
+            DebugMsg2(("coff_write_data(%s): %u line numbers added at ofs=%X, size=%X\n", section->sym.name, line_numbers, oldofs, offset - oldofs ));
         } /* end if (Options.line_numbers...) */
     } /* end for (section) */
 
     cm->size_data = offset;
-    printfss(("coff_write_data: exit, size of sections=%X\n", cm->size_data ));
-    DebugMsg(("coff_write_data: exit, size of sections=%X\n", cm->size_data ));
+    DebugMsg2(("coff_write_data: exit, size of sections=%X\n", cm->size_data ));
     return( NOT_ERROR );
 }
 
@@ -1531,9 +1531,9 @@ static ret_code coff_write_module( struct module_info *modinfo )
      * [debug only]: cm.start_symtab has been set in coff_write_section_table(), after
      * the header has been written.
      */
-#ifdef DEBUG_OUT
+#if defined(DEBUG_OUT) || defined(DBGSECSIZE)
     if ( cm.start_symtab != ( cm.start_data + cm.size_data ) )
-        printfss(("coff_write_module: ERROR, start_symtab (%X) != start_data+size_data(%X+%X=%X)\n",
+        DebugMsg2(("coff_write_module: ERROR, start_symtab (%X) != start_data+size_data(%X+%X=%X)\n",
             cm.start_symtab, cm.start_data, cm.size_data, cm.start_data + cm.size_data));
     /**/myassert( cm.start_symtab == ( cm.start_data + cm.size_data ) );
 #endif

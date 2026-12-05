@@ -197,9 +197,12 @@ OPTFUNC( SetOldmacros )
 /*********************/
 {
     ModuleInfo.oldmacros = TRUE;
-    /* v2.19: option still unsupported - error changed to a warning */
+    /* v2.19: option still unsupported - error changed to a warning;
+     * v2.22: directive now partly implemented - warning changed
+     */
     if ( Parse_Pass == PASS_1)
-         EmitWarn( 2, DIRECTIVE_IGNORED, "option oldmacros" );
+         //EmitWarn( 2, DIRECTIVE_IGNORED, "option oldmacros" );
+         EmitWarn( 3, OPTION_NOT_FULLY_IMPLEMENTED, "option oldmacros" );
     return( NOT_ERROR );
 }
 

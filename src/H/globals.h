@@ -188,8 +188,8 @@ char *strupr(char *);
 #include "queue.h"
 
 /* JWasm version info */
-#define _JWASM_VERSION_STR_ "2.21"
-#define _JWASM_VERSION_INT_ 221
+#define _JWASM_VERSION_STR_ "2.22"
+#define _JWASM_VERSION_INT_ 222
 #define _JWASM_VERSION_SUFFIX_ ""
 #define _JWASM_VERSION_ _JWASM_VERSION_STR_ _JWASM_VERSION_SUFFIX_
 

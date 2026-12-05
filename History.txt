@@ -1,6 +1,14 @@
 
    Changelog
 
+   __.__.____, v2.22:
+
+   Other changes:
+   -  emit a warning if, due to a design weakness of CodeView v4 in COFF,
+      more than 65535 line number items are to be stored for a section.
+   -  OPTION OLDMACROS: handling of doubled substitution operator '&&'
+      implemented.
+
    08.11.2026, v2.21:
 
    Bugfixes:

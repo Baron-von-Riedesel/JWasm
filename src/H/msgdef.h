@@ -389,3 +389,4 @@ pick( CV4_LINENUMBER_LIMIT_EXCEEDED,     "CodeView v4 linenumber limit for COFF 
 #else
 pick( msg_filler32, "" )
 #endif
+pick( OPTION_NOT_FULLY_IMPLEMENTED,      "Option not fully implemented: %s" )
